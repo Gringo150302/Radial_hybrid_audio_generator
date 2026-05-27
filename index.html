@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Radial Hybrid Audio Layer Generator</title>
+
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<aside class="panel layers-panel">
+  <div class="section-title">Layer</div>
+  <div class="actions">
+    <button id="addGraphicLayer">Graphic +</button>
+    <button id="addFrequencyLayer">Freq +</button>
+    <button id="randomAll">Random</button>
+    <button id="toggleRotate">Rotate</button>
+    <button id="savePng">PNG</button>
+    <button id="saveSvg">SVG</button>
+  </div>
+  <div id="layers"></div>
+  <div class="hint">I layer partono chiusi. Graphic e frequency ruotano insieme tramite sync rotazione.</div>
+</aside>
+
+<aside class="panel performance-panel">
+  <div class="section-title">Performance</div>
+  <label>FPS max<input id="fpsLimit" type="range" min="12" max="60" value="30"></label>
+  <label>Qualità render<input id="renderQuality" type="range" min="50" max="100" value="85"></label>
+  <label>FFT size
+    <select id="fftSize">
+      <option value="512">512 - leggero</option>
+      <option value="1024" selected>1024 - medio</option>
+      <option value="2048">2048 - preciso</option>
+    </select>
+  </label>
+</aside>
+
+<aside class="panel player-panel">
+  <div class="section-title">Audio player</div>
+  <div class="player-grid">
+    <div>
+      <label>Upload traccia<input id="audioUpload" type="file" accept="audio/*"></label>
+      <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+      <div id="audioStatus" class="audio-status">Nessuna traccia caricata</div>
+    </div>
+    <div>
+      <div class="actions-4 player-actions">
+        <button id="playAudio">Play</button><button id="pauseAudio">Pausa</button><button id="stopAudio">Stop</button><button id="restartAudio">Restart</button>
+      </div>
+      <div class="meters" style="margin-top:10px">
+        <div class="meter-row"><span>Low</span><div class="meter-track"><div id="bassMeter" class="meter-fill"></div></div></div>
+        <div class="meter-row"><span>Mid</span><div class="meter-track"><div id="midMeter" class="meter-fill"></div></div></div>
+        <div class="meter-row"><span>High</span><div class="meter-track"><div id="highMeter" class="meter-fill"></div></div></div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<script src="script.js"></script>
+</body>
+</html>

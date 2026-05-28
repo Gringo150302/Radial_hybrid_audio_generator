@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Radial Hybrid Audio Layer Generator — Project Documentation</title>
+<style>
+:root{
+  --bg:#000;
+  --fg:#f4f4f0;
+  --muted:#9a9a94;
+  --line:#242420;
+  --soft:#0b0b0a;
+  --panel:#050505;
+  --gap:10px;
+  --pad:20px;
+  --nav-h:48px;
+  --fs-xs:12px;
+  --fs-s:14px;
+  --fs-m:18px;
+  --fs-l:clamp(24px,2.4vw,40px);
+  --fs-xl:clamp(32px,3vw,54px);
+  --lh-tight:.86;
+  --lh-base:1.05;
+  --lh-copy:1.14;
+  --radius:999px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;font-weight:500;color:var(--fg)}
+html{scroll-behavior:auto;background:var(--bg);scroll-padding-top:0}
+body{
+  padding-left:24px;
+  padding-right:24px;
+
+  min-height:100svh;
+  padding-bottom:112px;
+  background:var(--bg);
+  font-family:"Helvetica Now Display","Helvetica Neue",Arial,Helvetica,sans-serif;
+  font-size:var(--fs-s);
+  line-height:var(--lh-base);
+  overflow-x:hidden;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  background:
+    linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:25vw 25vw;
+  opacity:.28;
+  z-index:-1;
+}
+::selection{background:var(--fg);color:var(--bg)}
+a{text-decoration:none;color:inherit}
+p{font-family:inherit;font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg)}
+canvas{display:block;width:100%;height:100%}
+button,input{font:inherit;font-weight:500;color:var(--fg)}
+
+.site-header{
+  position:fixed;
+  top:0;left:0;width:100%;height:var(--nav-h);
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  gap:18px;
+  align-items:center;
+  padding:0 var(--pad);
+  background:rgba(0,0,0,.82);
+  backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--line);
+  z-index:50;
+}
+.logo{font-size:var(--fs-m);line-height:1;white-space:nowrap}
+.nav{display:flex;gap:18px;align-items:center}
+.nav a{font-size:var(--fs-m);line-height:1;text-decoration:none;color:var(--muted)}
+.nav a:hover{color:var(--fg)}
+.nav a:focus-visible,.tool-link:focus-visible{outline:1px solid var(--fg);outline-offset:3px}
+.tool-link{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 18px;border:1px solid var(--fg);border-radius:var(--radius);font-size:var(--fs-s);line-height:1;background:var(--fg);color:var(--bg)}
+.tool-link:hover{background:transparent;color:var(--fg)}
+
+main{background:var(--bg)}
+.section{
+  min-height:100svh;
+  scroll-snap-align:none;
+  padding:calc(var(--nav-h) + 54px) var(--pad) 70px;
+  border-bottom:1px solid var(--line);
+  position:relative;
+  overflow:hidden;
+}
+.section-inner{width:100%;max-width:1800px;margin:0 auto}
+
+.reveal{opacity:0;transform:translateY(54px) scale(.99);filter:blur(10px);will-change:opacity,transform,filter;transition:opacity .7s cubic-bezier(.19,1,.22,1),transform .85s cubic-bezier(.19,1,.22,1),filter .85s cubic-bezier(.19,1,.22,1)}
+.reveal.in-view{opacity:1;transform:translateY(0) scale(1.12);filter:blur(0)}
+.reveal.delay-1{transition-delay:.08s}.reveal.delay-2{transition-delay:.16s}.reveal.delay-3{transition-delay:.24s}
+
+.hero{
+  min-height:100svh;
+  scroll-snap-align:none;
+  display:grid;
+  place-items:start start;
+  padding:calc(var(--nav-h) + clamp(16px,3.8svh,54px)) var(--pad) 0;
+}
+.hero-stage{
+  width:min(72vmin,780px);
+  aspect-ratio:1/1;
+  display:grid;
+  place-items:center;
+  justify-self:start;
+  border:0;
+  background:#000;
+  overflow:hidden;
+  transform:translateY(clamp(-58px,-4svh,-24px)) scale(var(--hero-scale,1));
+  transform-origin:left center;
+  transition:transform .08s linear;
+}
+.hero-copy{
+  position:absolute;
+  left:var(--pad);
+  bottom:var(--pad);
+  max-width:560px;
+  font-size:clamp(22px,2.2vw,42px);
+  line-height:1.02;
+  letter-spacing:-.045em;
+}
+.hero-meta{
+  position:absolute;
+  right:var(--pad);
+  bottom:var(--pad);
+  display:grid;
+  grid-template-columns:repeat(4,minmax(120px,1fr));
+  border-top:1px solid var(--line);
+  border-left:1px solid var(--line);
+  width:min(760px,52vw);
+}
+.meta-item{padding:12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(0,0,0,.72)}
+.meta-label{font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:var(--fs-xs);line-height:1;color:var(--muted);margin-bottom:8px}
+.meta-value{font-size:var(--fs-m);line-height:1.02}
+
+.kicker{font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:var(--fs-xs);line-height:1;letter-spacing:.02em;color:var(--muted);margin-bottom:22px}
+.title{font-size:var(--fs-xl);line-height:.94;letter-spacing:-.055em;max-width:14ch}
+.title.small{font-size:clamp(30px,2.8vw,50px);max-width:15ch}
+.copy{font-size:clamp(17px,1.15vw,24px);line-height:1.12;letter-spacing:-.035em;max-width:640px;margin-top:20px}
+.small-copy{font-size:var(--fs-m);line-height:1.08;color:var(--muted);max-width:620px;margin-top:20px}
+
+.split{display:grid;grid-template-columns:minmax(320px,.58fr) minmax(0,1.42fr);gap:clamp(18px,2vw,34px);align-items:start}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.card{min-height:330px;border:1px solid var(--line);background:var(--panel);padding:22px;position:relative;overflow:hidden}
+.card .index{font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:var(--fs-xs);color:var(--muted);margin-bottom:40px}
+.card h3{font-size:clamp(24px,1.85vw,36px);line-height:.98;letter-spacing:-.05em;margin-bottom:18px}
+.card p{font-family:inherit;font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg);max-width:70ch}
+#formule .card p{display:none}
+.formula{font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:clamp(22px,2vw,34px);line-height:1;margin-top:34px;color:var(--fg)}
+.card canvas{position:absolute;right:0;bottom:0;width:52%;height:46%;opacity:.95}
+
+.math-detail{display:grid;grid-template-columns:minmax(360px,1.2fr) minmax(280px,.8fr);gap:var(--gap);align-items:stretch;margin-top:34px}
+.math-copy{border:1px solid var(--line);background:var(--panel);padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:28px;min-height:420px}
+.math-copy h3{font-size:clamp(24px,1.8vw,36px);line-height:.98;letter-spacing:-.05em}
+.math-copy p{font-family:inherit;font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg);max-width:74ch}
+.math-formula{font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:clamp(24px,2.3vw,42px);line-height:1.04;color:var(--fg);letter-spacing:-.02em}
+.math-visual{border:1px solid var(--line);background:#000;min-height:520px;position:relative;overflow:hidden}
+.math-visual canvas{position:absolute;inset:0;width:100%;height:100%}
+.source-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap);margin-top:var(--gap)}
+.source-card{border:1px solid var(--line);background:var(--panel);padding:16px;min-height:140px;display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+.source-card h3{font-size:clamp(20px,1.25vw,28px);line-height:1;letter-spacing:-.04em}
+.source-card p{font-family:inherit;font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg)}
+
+.audio-demo-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(330px,.85fr);gap:var(--gap);align-items:stretch;margin-top:34px}
+.iframe-wrap{border:1px solid var(--line);background:#000;min-height:640px;overflow:hidden}
+.iframe-wrap iframe{display:block;width:100%;height:100%;min-height:640px;border:0;background:#000}
+.demo-text{border:1px solid var(--line);background:var(--panel);padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:30px}
+.demo-text h3{font-size:clamp(26px,2vw,40px);line-height:.98;letter-spacing:-.05em}
+.demo-text p{font-family:inherit;font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg)}
+.demo-list{display:grid;gap:1px;border:1px solid var(--line)}
+.demo-list div{display:grid;grid-template-columns:100px 1fr;gap:12px;padding:12px;background:#000;font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:var(--fs-s);line-height:1.1;color:var(--muted)}
+.demo-list span{color:var(--fg)}
+
+.wide-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap);margin-top:40px}
+.panel{border:1px solid var(--line);min-height:380px;background:var(--panel);padding:22px;position:relative;overflow:hidden}
+.panel h3{font-size:clamp(24px,1.9vw,38px);line-height:.98;letter-spacing:-.05em;margin-bottom:20px}
+.panel p{font-family:inherit;font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg)}
+.panel canvas{position:absolute;right:0;bottom:0;width:64%;height:54%}
+
+
+.feature-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap);margin-top:34px}
+.feature-card{border:1px solid var(--line);background:var(--panel);min-height:170px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.feature-card h3{font-size:clamp(22px,1.55vw,32px);line-height:1;letter-spacing:-.045em}
+.feature-card p{font-family:inherit;font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg)}
+
+.ecosystem-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);margin-top:34px}
+.ecosystem-panel{border:1px solid var(--line);background:var(--panel);min-height:330px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:26px}
+.ecosystem-panel h3{font-size:clamp(24px,1.9vw,38px);line-height:.98;letter-spacing:-.05em}
+.ecosystem-panel p{font-family:inherit;font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg);max-width:78ch}
+.seed-family{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap);margin-top:var(--gap)}
+.seed-card{border:1px solid var(--line);background:var(--panel);min-height:260px;padding:16px;display:grid;grid-template-rows:auto 1fr;gap:12px;overflow:hidden}
+.seed-card .seed-label{font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:var(--fs-xs);line-height:1;color:var(--muted)}
+.seed-card canvas{width:100%;height:210px;display:block;background:#000}
+
+.graphic-layer-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--gap);margin-top:34px}
+.graphic-layer-card{border:1px solid var(--line);background:var(--panel);min-height:360px;padding:18px;display:grid;grid-template-rows:auto 1fr;gap:14px;overflow:hidden}
+.graphic-layer-card h3{font-size:clamp(22px,1.55vw,32px);line-height:1;letter-spacing:-.045em}
+.graphic-layer-card p{font-family:inherit;font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg)}
+.graphic-layer-card canvas{width:100%;aspect-ratio:1/1;height:auto;max-height:300px;display:block;background:#000;align-self:end;justify-self:center}
+
+
+.param-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap);margin-top:34px}
+.param-card{border:1px solid var(--line);background:var(--panel);min-height:520px;padding:22px;display:flex;flex-direction:column;gap:28px}
+.param-card h3{font-size:clamp(24px,1.85vw,36px);line-height:.98;letter-spacing:-.05em}
+.param-card ul{list-style:none;display:grid;gap:10px;margin:0;padding:0;font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:var(--fs-s);line-height:1.08;color:var(--fg)}
+.param-card li{border-top:1px solid var(--line);padding-top:9px;color:var(--fg)}
+
+.footer{position:fixed;left:0;bottom:0;width:100%;min-height:104px;display:grid;grid-template-columns:minmax(320px,1.2fr) minmax(360px,.8fr);gap:0;padding:0 var(--pad);border-top:1px solid var(--line);background:rgba(0,0,0,.86);backdrop-filter:blur(16px);z-index:50}
+.footer-text{display:flex;align-items:center;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:12px 16px}
+.footer-text p{font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;max-width:1220px}
+.footer-meta{display:grid;grid-template-columns:1fr 1fr;border-right:1px solid var(--line)}
+.footer-block{display:flex;align-items:center;gap:8px;min-width:0;border-bottom:1px solid var(--line);padding:8px 12px}
+.footer-block:nth-last-child(-n+2){border-bottom:0}
+.footer-label{font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:var(--fs-xs);line-height:1;color:var(--muted);white-space:nowrap}
+.footer-value{font-size:var(--fs-s);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.reference-list{display:grid;grid-template-columns:1fr;gap:0;margin-top:34px;border-top:1px solid var(--line)}
+.reference-list article{border:0;border-bottom:1px solid var(--line);background:transparent;min-height:auto;padding:14px 0;display:grid;grid-template-columns:120px minmax(0,1fr);align-items:baseline;gap:18px}
+.reference-list span{font-family:"ABC Diatype Mono Variable","Courier New",monospace;font-size:var(--fs-xs);line-height:1;color:var(--muted)}
+.reference-list h3{font-size:var(--fs-m);line-height:1;letter-spacing:-.035em}
+.reference-list p{font-size:var(--fs-m);line-height:1.05;letter-spacing:-.035em;color:var(--fg)}
+body.is-anchor-moving main{filter:blur(.7px);transition:filter .12s linear}
+main{transition:filter .12s linear}
+/* Presentation mode: le descrizioni restano fuori dalla slide.
+   Durante l’esposizione rimangono titoli, formule e visual. */
+main .copy,
+main .math-copy p,
+main .panel p,
+main .graphic-layer-card p,
+main .feature-card p,
+main .demo-text p,
+main .reference-list p{display:none}
+
+.math-copy{justify-content:flex-start}
+.math-copy h3{margin-bottom:28px}
+.demo-text{justify-content:flex-start}
+.panel,.feature-card,.graphic-layer-card{justify-content:flex-start}
+.card{display:block}
+
+
+@media(max-width:1100px){
+  :root{--pad:14px;--nav-h:52px}
+  .site-header{grid-template-columns:1fr auto;gap:10px}.nav{display:none}.tool-link{height:32px;padding:0 14px}
+  .logo{font-size:var(--fs-s);white-space:normal;line-height:1.05}
+  .hero{padding-top:calc(var(--nav-h) + 16px)}.hero-stage{width:min(88vw,680px)}
+  .hero-copy{position:relative;left:auto;bottom:auto;max-width:100%;margin-top:20px;padding-bottom:16px}.hero{align-content:center}.hero-meta{position:relative;right:auto;bottom:auto;width:100%;grid-template-columns:1fr 1fr;margin-top:10px}
+  .split{grid-template-columns:1fr}.math-detail{grid-template-columns:1fr}.reference-list{grid-template-columns:1fr}.param-grid{grid-template-columns:1fr}.title{max-width:14ch}.cards{grid-template-columns:1fr 1fr}.audio-demo-grid{grid-template-columns:1fr}.demo-text{min-height:420px}.wide-grid{grid-template-columns:1fr}.graphic-layer-grid{grid-template-columns:1fr 1fr}.feature-grid{grid-template-columns:1fr 1fr}.seed-family{grid-template-columns:1fr 1fr}.footer{grid-template-columns:1fr;min-height:auto;padding:8px var(--pad)}.footer-text{border:0;padding:4px 0}.footer-meta{grid-template-columns:1fr 1fr;border:0}.footer-block{border:0;padding:3px 0}
+}
+@media(max-width:720px){
+  :root{--fs-m:16px;--fs-s:13px;--pad:10px}
+  .section{min-height:auto;padding:calc(var(--nav-h) + 40px) var(--pad) 54px}.hero{min-height:100svh}
+  .hero-stage{width:calc(100vw - 20px)}.hero-copy{font-size:26px;letter-spacing:-.05em}.hero-meta{grid-template-columns:1fr}
+  .cards{grid-template-columns:1fr}.card{min-height:360px}.card canvas{width:72%;height:48%}.audio-demo-grid{margin-top:24px}.iframe-wrap,.iframe-wrap iframe{min-height:620px}.graphic-layer-grid{grid-template-columns:1fr}.graphic-layer-card canvas{max-height:360px}.math-visual{min-height:420px}.reference-list{grid-template-columns:1fr}.feature-grid{grid-template-columns:1fr}.param-grid{grid-template-columns:1fr}.seed-family{grid-template-columns:1fr}.footer{grid-template-columns:1fr}.footer-meta{grid-template-columns:1fr}.footer-block{min-height:auto}.footer-text p{font-size:12px}.title{font-size:clamp(30px,9vw,48px)}.copy{font-size:20px}
+}
+</style>
+</head>
+<body>
+<header class="site-header">
+  <a class="logo" href="#intro">Radial Hybrid Audio Generator</a>
+  <nav class="nav">
+    <a href="#intro">Intro</a>
+    <a href="#coordinate">Matematica</a>
+    <a href="#mapping-fft">FFT</a>
+    <a href="#parametri">Parametri</a>
+    <a href="#audio-demo">Audio demo</a>
+    <a href="#layer">Layer</a>
+    <a href="#graphic-layers">Graphic layer</a>
+    <a href="#funzionalita">Funzionalità</a>
+    <a href="#ecosistema">Ecosistema</a>
+    <a href="#riferimenti">Riferimenti</a>
+  </nav>
+  <a class="tool-link" href="https://gringo150302.github.io/Radial_hybrid_audio_generator/" target="_blank" rel="noopener">Apri il tool</a>
+</header>
+
+<main>
+<section class="hero" id="intro">
+  <div class="hero-stage reveal" id="heroStage"><canvas id="heroCanvas"></canvas></div>
+</section>
+
+<section class="section" id="coordinate">
+  <div class="section-inner">
+    <div class="split">
+      <div class="reveal"><div class="kicker">01 / funzione matematica</div><h2 class="title small">Coordinate polari / cos sin</h2><p class="copy">La struttura radiale nasce dalla conversione di un angolo e di un raggio in coordinate sul canvas. Ogni punto viene calcolato intorno a un centro.</p></div>
+      <div class="math-detail reveal delay-1">
+        <div class="math-copy"><h3>Da cerchio a coordinate</h3><div class="math-formula">x = cos(a) × r<br>y = sin(a) × r</div><p>Questa formula è la base di archi, raggi, punti, onde e layer circolari. Cambiando angolo e raggio cambia la posizione del segno.</p></div>
+        <div class="math-visual"><canvas id="coordCanvas"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="oscillazioni">
+  <div class="section-inner">
+    <div class="split">
+      <div class="reveal"><div class="kicker">02 / funzione matematica</div><h2 class="title small">Seno e coseno / Math.sin() Math.cos()</h2><p class="copy">Le onde sinusoidali trasformano il raggio in una forma elastica. Il segno non rimane statico: vibra, pulsa e cambia intensità.</p></div>
+      <div class="cards">
+        <article class="card reveal delay-1"><div class="index">sin</div><h3>Seno</h3><div class="formula">y = sin(a) × r</div><canvas id="sinCanvas"></canvas></article>
+        <article class="card reveal delay-2"><div class="index">cos</div><h3>Coseno</h3><div class="formula">x = cos(a) × r</div><canvas id="cosCanvas"></canvas></article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="onda-radiale">
+  <div class="section-inner">
+    <div class="split">
+      <div class="reveal"><div class="kicker">03 / funzione matematica</div><h2 class="title small">Onda radiale / sin(f × a)</h2><p class="copy">Il raggio viene modificato da una funzione sinusoidale. È il passaggio che trasforma il cerchio in una sagoma sensibile e variabile.</p></div>
+      <div class="math-detail reveal delay-1">
+        <div class="math-copy"><h3>Deformazione controllata</h3><div class="math-formula">r = base + sin(f × a) × amp</div><p>La frequenza definisce quante ondulazioni compaiono. L’ampiezza definisce quanto il raggio si deforma. Nel tool questi valori possono essere controllati manualmente o dal suono.</p></div>
+        <div class="math-visual"><canvas id="waveCanvas"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="rotazione">
+  <div class="section-inner">
+    <div class="split">
+      <div class="reveal"><div class="kicker">04 / funzione matematica</div><h2 class="title small">Rotazione / matrice 2D</h2><p class="copy">Ogni layer mantiene parametri autonomi, ma può condividere una rotazione globale. Questo crea sincronizzazione senza perdere identità interna.</p></div>
+      <div class="math-detail reveal delay-1">
+        <div class="math-copy"><h3>Movimento comune</h3><div class="math-formula">θ = θ + speed<br>x' = x cosθ − y sinθ<br>y' = x sinθ + y cosθ</div><p>La rotazione può essere costante oppure guidata dall’energia audio. Il parametro sync decide quanto un layer segue la rotazione generale.</p></div>
+        <div class="math-visual"><canvas id="rotationCanvas"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="pseudorandom">
+  <div class="section-inner">
+    <div class="split">
+      <div class="reveal"><div class="kicker">05 / funzione matematica</div><h2 class="title small">Seed e noise / random()</h2><p class="copy">Il caso non viene usato come caos. Viene incanalato in regole. Il seed permette di generare varianti diverse ma appartenenti alla stessa famiglia visiva.</p></div>
+      <div class="math-detail reveal delay-1">
+        <div class="math-copy"><h3>Imprevedibilità controllata</h3><div class="math-formula">random(seed) → valore stabile<br>noise(x,t) → variazione fluida</div><p>La casualità decide vuoti, lunghezze, posizioni e distribuzione. Il controllo rimane nei parametri: densità, scala, spessore, seed, noise e opacità.</p></div>
+        <div class="math-visual"><canvas id="randomCanvas"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="section" id="distribuzione-angolare">
+  <div class="section-inner">
+    <div class="split">
+      <div class="reveal"><div class="kicker">06 / funzione matematica</div><h2 class="title small">Distribuzione angolare / θ = 2π ÷ n</h2><p class="copy">Il cerchio viene diviso in settori regolari. Questo permette di controllare ritmo, densità e ripetizione dei segni nello spazio radiale.</p></div>
+      <div class="math-detail reveal delay-1">
+        <div class="math-copy"><h3>Divisione del cerchio</h3><div class="math-formula">angleStep = 2π / slices<br>a = angleStep × i</div><p>Il parametro slices o density stabilisce quanti elementi vengono distribuiti lungo la circonferenza. Più alto è il valore, più fitta diventa la composizione.</p></div>
+        <div class="math-visual"><canvas id="angularCanvas"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="mapping-fft">
+  <div class="section-inner">
+    <div class="split">
+      <div class="reveal"><div class="kicker">07 / Web Audio API</div><h2 class="title small">Mapping FFT / Hz → bins → forma</h2><p class="copy">La frequenza audio viene convertita in un indice dello spettro. Il valore ottenuto viene normalizzato e usato come parametro grafico.</p></div>
+      <div class="math-detail reveal delay-1">
+        <div class="math-copy"><h3>Da segnale a parametro</h3><div class="math-formula">nyquist = sampleRate / 2<br>index = hz / nyquist × bins<br>energy = avg(bin) / 255</div><p>Low, mid e high vengono calcolate su intervalli diversi: 20–250 Hz, 250–3500 Hz, 3500–12000 Hz. Il risultato modifica ampiezza, spessore e frequenza della forma.</p></div>
+        <div class="math-visual"><canvas id="mappingCanvas"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="smoothing">
+  <div class="section-inner">
+    <div class="split">
+      <div class="reveal"><div class="kicker">08 / funzione matematica</div><h2 class="title small">Interpolazione lineare / lerp()</h2><p class="copy">I valori audio non vengono applicati in modo brusco. Vengono interpolati per rendere la reazione più stabile e leggibile.</p></div>
+      <div class="math-detail reveal delay-1">
+        <div class="math-copy"><h3>Smoothing dei valori</h3><div class="math-formula">lerp(a,b,t) = a + (b − a) × t<br>smooth = lerp(smooth, energy, .14)</div><p>La funzione lerp riduce lo scatto tra un valore e il successivo. È una parte fondamentale della qualità del movimento.</p></div>
+        <div class="math-visual"><canvas id="lerpCanvas"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="parametri">
+  <div class="section-inner">
+    <div class="reveal">
+      <div class="kicker">09 / sistema parametrico</div>
+      <h2 class="title small">Parametri modulari</h2>
+      <p class="copy">Ogni output nasce dalla combinazione di parametri geometrici, audio-reattivi, visivi e di performance.</p>
+    </div>
+    <div class="param-grid reveal delay-1">
+      <article class="param-card"><h3>Graphic layer</h3><ul><li>mode: mix / archi / raggi / punti / spirale</li><li>slices: divisioni angolari</li><li>rings: anelli concentrici</li><li>thickness: spessore del segno</li><li>empty: percentuale di vuoti</li><li>noise: disturbo geometrico</li><li>innerHole: foro centrale</li><li>rotation / sync / scale / opacity / seed</li></ul></article>
+      <article class="param-card"><h3>Frequency layer</h3><ul><li>band: low / mid / high</li><li>style: wave / bars / points</li><li>density: risoluzione angolare</li><li>frequency: frequenza dell’onda</li><li>amplitude: deformazione del raggio</li><li>spread: estensione radiale</li><li>reactive: quantità di risposta audio</li><li>rings / thickness / rotation / sync / scale / opacity</li></ul></article>
+      <article class="param-card"><h3>Audio e performance</h3><ul><li>upload traccia locale</li><li>play / pausa / stop / restart</li><li>meter low / mid / high</li><li>FFT size: 512 / 1024 / 2048</li><li>FPS max: limite frame rate</li><li>qualità render: rapporto DPR</li><li>export: PNG / SVG</li><li>randomize: variazione globale dei parametri</li></ul></article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="performance-render">
+  <div class="section-inner">
+    <div class="split">
+      <div class="reveal"><div class="kicker">10 / rendering realtime</div><h2 class="title small">Performance / FPS, DPR, FFT size</h2><p class="copy">Il tool controlla la qualità del rendering e il carico computazionale. Anche la performance diventa un parametro progettuale.</p></div>
+      <div class="math-detail reveal delay-1">
+        <div class="math-copy"><h3>Controllo computazionale</h3><div class="math-formula">interval = 1000 / fps<br>DPR = devicePixelRatio × quality<br>fftSize = 512 / 1024 / 2048</div><p>FPS max stabilisce la frequenza di aggiornamento, qualità render controlla la risoluzione del canvas, FFT size modifica la precisione dell’analisi audio.</p></div>
+        <div class="math-visual"><canvas id="performanceCanvas"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="audio-demo">
+  <div class="section-inner">
+    <div class="reveal">
+      <div class="kicker">11 / Web Audio API + AnalyserNode</div>
+      <h2 class="title small">Web Audio API / AnalyserNode FFT</h2>
+      <p class="copy">La preview usa Web Audio API e AnalyserNode per leggere lo spettro della traccia. Non usa p5.js: il disegno è costruito con Canvas 2D e funzioni matematiche native.</p>
+    </div>
+    <div class="audio-demo-grid">
+      <div class="iframe-wrap reveal delay-1">
+        <iframe title="Audio reactive preview" srcdoc="&lt;!DOCTYPE html&gt;&lt;html lang=&quot;it&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;UTF-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;style&gt;*{box-sizing:border-box;margin:0;padding:0;font-weight:500}html,body{width:100%;height:100%;background:#000;color:#f4f4f0;font-family:Arial,Helvetica,sans-serif;overflow:hidden}.wrap{width:100%;height:100%;display:grid;grid-template-rows:auto 1fr auto auto;gap:10px;padding:14px;background:#000}.top{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}.title{font-size:18px;line-height:1.02}.controls{display:flex;gap:8px}button,.file-label{height:34px;padding:0 14px;background:#000;color:#f4f4f0;border:1px solid #292925;font:inherit;font-size:14px;cursor:pointer}input[type=file]{display:none}.stage{border:1px solid #292925;min-height:0;position:relative}.stage canvas{width:100%;height:100%;display:block}.meters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.meter{display:grid;gap:8px;border:1px solid #292925;padding:10px}.meter span{font-size:14px;color:#aaa}.bar{height:8px;background:#151515;overflow:hidden}.fill{height:100%;width:2%;background:#f4f4f0}.sliders{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.slider{display:grid;gap:8px;border:1px solid #292925;padding:10px}.slider label{font-size:14px;color:#aaa}input[type=range]{width:100%;accent-color:#f4f4f0}@media(max-width:680px){.top{grid-template-columns:1fr}.controls{display:grid;grid-template-columns:1fr 1fr 1fr}.sliders,.meters{grid-template-columns:1fr}.wrap{padding:10px}}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;wrap&quot;&gt;&lt;div class=&quot;top&quot;&gt;&lt;div class=&quot;title&quot;&gt;Audio reactive preview / low mid high&lt;/div&gt;&lt;div class=&quot;controls&quot;&gt;&lt;button id=&quot;play&quot;&gt;play&lt;/button&gt;&lt;button id=&quot;pause&quot;&gt;pause&lt;/button&gt;&lt;label class=&quot;file-label&quot;&gt;upload&lt;input id=&quot;upload&quot; type=&quot;file&quot; accept=&quot;audio/*&quot;&gt;&lt;/label&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;stage&quot;&gt;&lt;canvas id=&quot;canvas&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;&lt;div class=&quot;meters&quot;&gt;&lt;div class=&quot;meter&quot;&gt;&lt;span&gt;low&lt;/span&gt;&lt;div class=&quot;bar&quot;&gt;&lt;div class=&quot;fill&quot; id=&quot;lowFill&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;meter&quot;&gt;&lt;span&gt;mid&lt;/span&gt;&lt;div class=&quot;bar&quot;&gt;&lt;div class=&quot;fill&quot; id=&quot;midFill&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;meter&quot;&gt;&lt;span&gt;high&lt;/span&gt;&lt;div class=&quot;bar&quot;&gt;&lt;div class=&quot;fill&quot; id=&quot;highFill&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;sliders&quot;&gt;&lt;div class=&quot;slider&quot;&gt;&lt;label&gt;ampiezza&lt;/label&gt;&lt;input id=&quot;amp&quot; type=&quot;range&quot; min=&quot;10&quot; max=&quot;120&quot; value=&quot;56&quot;&gt;&lt;/div&gt;&lt;div class=&quot;slider&quot;&gt;&lt;label&gt;densità&lt;/label&gt;&lt;input id=&quot;density&quot; type=&quot;range&quot; min=&quot;90&quot; max=&quot;420&quot; value=&quot;240&quot;&gt;&lt;/div&gt;&lt;div class=&quot;slider&quot;&gt;&lt;label&gt;spessore&lt;/label&gt;&lt;input id=&quot;thick&quot; type=&quot;range&quot; min=&quot;1&quot; max=&quot;10&quot; value=&quot;3&quot;&gt;&lt;/div&gt;&lt;div class=&quot;slider&quot;&gt;&lt;label&gt;velocità&lt;/label&gt;&lt;input id=&quot;speed&quot; type=&quot;range&quot; min=&quot;1&quot; max=&quot;80&quot; value=&quot;24&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;audio id=&quot;audio&quot; crossorigin=&quot;anonymous&quot; src=&quot;demo-track.mp3&quot;&gt;&lt;/audio&gt;&lt;/div&gt;&lt;script&gt;const c=document.getElementById(&#x27;canvas&#x27;),x=c.getContext(&#x27;2d&#x27;),audio=document.getElementById(&#x27;audio&#x27;);let ac,an,src,data,playing=false,low=0,mid=0,high=0,synthetic=true;const amp=document.getElementById(&#x27;amp&#x27;),density=document.getElementById(&#x27;density&#x27;),thick=document.getElementById(&#x27;thick&#x27;),speed=document.getElementById(&#x27;speed&#x27;);function resize(){const d=Math.min(devicePixelRatio||1,2);c.width=Math.max(1,c.offsetWidth*d);c.height=Math.max(1,c.offsetHeight*d);x.setTransform(d,0,0,d,0,0)}addEventListener(&#x27;resize&#x27;,resize);resize();function setup(){if(ac)return;ac=new(AudioContext||webkitAudioContext)();an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.86;data=new Uint8Array(an.frequencyBinCount);try{src=ac.createMediaElementSource(audio);src.connect(an);an.connect(ac.destination);synthetic=false}catch(e){synthetic=true}}function band(a,b){if(!an||!data)return 0;const ny=ac.sampleRate/2,s=Math.floor(a/ny*data.length),e=Math.min(data.length-1,Math.floor(b/ny*data.length));let sum=0,n=0;for(let i=s;i&lt;=e;i++){sum+=data[i];n++}return n?sum/n/255:0}document.getElementById(&#x27;play&#x27;).onclick=async()=&gt;{setup();await ac.resume();audio.play().then(()=&gt;{synthetic=false}).catch(()=&gt;{synthetic=true});playing=true};document.getElementById(&#x27;pause&#x27;).onclick=()=&gt;{audio.pause();playing=false};document.getElementById(&#x27;upload&#x27;).onchange=e=&gt;{const f=e.target.files[0];if(f){audio.src=URL.createObjectURL(f);synthetic=false}};function draw(){const w=c.offsetWidth,h=c.offsetHeight,t=performance.now()*.001;if(playing&amp;&amp;an&amp;&amp;!synthetic&amp;&amp;!audio.paused){an.getByteFrequencyData(data);low+=(band(20,250)-low)*.18;mid+=(band(250,3500)-mid)*.18;high+=(band(3500,12000)-high)*.18}else if(playing){low+=(((Math.sin(t*1.8)*.5+.5)*.75+.08)-low)*.08;mid+=(((Math.sin(t*3.4+1.2)*.5+.5)*.62+.05)-mid)*.1;high+=(((Math.sin(t*8.1+2.4)*.5+.5)*.52+.04)-high)*.14}else{low+=(0-low)*.035;mid+=(0-mid)*.035;high+=(0-high)*.035}lowFill.style.width=Math.max(2,low*100)+&#x27;%&#x27;;midFill.style.width=Math.max(2,mid*100)+&#x27;%&#x27;;highFill.style.width=Math.max(2,high*100)+&#x27;%&#x27;;x.clearRect(0,0,w,h);x.fillStyle=&#x27;#000&#x27;;x.fillRect(0,0,w,h);x.save();x.translate(w/2,h/2);x.rotate(t*Number(speed.value)*.008+low*.08);x.strokeStyle=&#x27;#f4f4f0&#x27;;x.lineCap=&#x27;round&#x27;;x.lineJoin=&#x27;round&#x27;;const count=Number(density.value),rings=12,base=Math.min(w,h)*.14,spread=Math.min(w,h)*.026,am=Number(amp.value);for(let r=0;r&lt;rings;r++){x.beginPath();x.lineWidth=Number(thick.value)+(high*7);for(let i=0;i&lt;=count;i++){const a=Math.PI*2/count*i;const l=Math.sin(a*3+t+r)*low*am;const m=Math.sin(a*9+t*1.6+r*.4)*mid*am*.62;const hi=Math.sin(a*26-t*2+r)*high*am*.38;const rad=base+r*spread+l+m+hi;const px=Math.cos(a)*rad,py=Math.sin(a)*rad;if(i===0)x.moveTo(px,py);else x.lineTo(px,py)}x.closePath();x.stroke()}x.fillStyle=&#x27;#000&#x27;;x.beginPath();x.arc(0,0,Math.min(w,h)*.08,0,Math.PI*2);x.fill();x.restore();requestAnimationFrame(draw)}draw();&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+      </div>
+      <aside class="demo-text reveal delay-2">
+        <div>
+          <h3>Una sagoma, tre bande</h3>
+          <p>Low, mid e high non sono tre immagini separate. Sono tre valori normalizzati che agiscono sulla stessa formula radiale, modificando raggio, ampiezza e dettaglio.</p>
+        </div>
+        <div class="demo-list">
+          <div><span>low</span>pressione e movimento largo</div>
+          <div><span>mid</span>oscillazione strutturale</div>
+          <div><span>high</span>dettaglio e nervosità del bordo</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="layer">
+  <div class="section-inner">
+    <div class="reveal"><div class="kicker">12 / Canvas 2D API + funzioni custom</div><h2 class="title small">Canvas 2D API / drawLayer()</h2><p class="copy">Ogni livello è una funzione JavaScript che usa coordinate polari, cicli angolari e parametri modificabili. Graphic, reactive e seed definiscono regole diverse ma componibili.</p></div>
+    <div class="wide-grid">
+      <article class="panel reveal delay-1"><h3>Graphic</h3><p>Funzioni non reattive: archi, raggi, punti, spirali, vuoti e noise costruiti con Canvas 2D.</p><canvas id="layerCanvas"></canvas></article>
+      <article class="panel reveal delay-2"><h3>Reactive</h3><p>Funzioni reattive: la FFT diventa ampiezza, spessore, densità e velocità del disegno radiale.</p><canvas id="reactiveCanvas"></canvas></article>
+      <article class="panel reveal delay-3"><h3>Seed</h3><p>Funzione pseudo-random: lo stesso seed mantiene coerenza, cambiando solo la distribuzione interna.</p><canvas id="layerSeedCanvas"></canvas></article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="graphic-layers">
+  <div class="section-inner">
+    <div class="reveal">
+      <div class="kicker">13 / Canvas 2D API / modalità grafiche</div>
+      <h2 class="title small">drawGraphicLayer() / modalità</h2>
+      <p class="copy">Queste modalità sono funzioni di disegno basate su cicli, angoli e raggi. Non dipendono dall’audio, ma condividono rotazione, scala, opacità, densità, noise e seed.</p>
+    </div>
+    <div class="graphic-layer-grid">
+      <article class="graphic-layer-card reveal delay-1"><h3>Mix</h3><p>Combina archi, raggi, punti e piccoli elementi radiali in un solo pattern.</p><canvas id="graphicMixCanvas" data-graphic="mix"></canvas></article>
+      <article class="graphic-layer-card reveal delay-2"><h3>Archi</h3><p>Segmenti circolari distribuiti su anelli concentrici.</p><canvas id="graphicArcsCanvas" data-graphic="arcs"></canvas></article>
+      <article class="graphic-layer-card reveal delay-3"><h3>Raggi</h3><p>Linee radiali che costruiscono ritmo, direzione e densità.</p><canvas id="graphicRaysCanvas" data-graphic="rays"></canvas></article>
+      <article class="graphic-layer-card reveal delay-1"><h3>Punti</h3><p>Punti modulari organizzati attraverso angoli e distanze dal centro.</p><canvas id="graphicDotsCanvas" data-graphic="dots"></canvas></article>
+      <article class="graphic-layer-card reveal delay-2"><h3>Spirale</h3><p>Elementi disposti con progressione angolare per creare movimento visivo.</p><canvas id="graphicSpiralCanvas" data-graphic="spiral"></canvas></article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="funzionalita">
+  <div class="section-inner">
+    <div class="reveal">
+      <div class="kicker">14 / Funzionalità integrate</div>
+      <h2 class="title small">Funzioni del tool</h2>
+      <p class="copy">Il tool combina Web Audio API, Canvas 2D API e funzioni JavaScript custom. La parte matematica resta centrale: ogni output deriva da coordinate polari, onde sinusoidali, trasformazioni, FFT e pseudo-random.</p>
+    </div>
+    <div class="feature-grid">
+      <article class="feature-card reveal delay-1"><h3>Web Audio API</h3><p>Carica una traccia locale e la collega ad AnalyserNode per leggere lo spettro audio.</p></article>
+      <article class="feature-card reveal delay-2"><h3>Canvas 2D API</h3><p>Disegna ogni layer direttamente su canvas, senza p5.js, tramite funzioni native e cicli matematici.</p></article>
+      <article class="feature-card reveal delay-3"><h3>FFT size</h3><p>Regola la precisione dell’analisi: 512, 1024 o 2048 campioni.</p></article>
+      <article class="feature-card reveal delay-1"><h3>Bande audio</h3><p>Low, mid e high diventano valori numerici normalizzati per modificare la forma.</p></article>
+      <article class="feature-card reveal delay-2"><h3>Graphic layer</h3><p>Archi, punti, raggi, anelli, vuoti e noise costruiscono la base grafica non reattiva.</p></article>
+      <article class="feature-card reveal delay-3"><h3>Freq layer</h3><p>Onde, barre e punti reattivi traducono le frequenze in struttura radiale.</p></article>
+      <article class="feature-card reveal delay-1"><h3>Sync rotazione</h3><p>I layer condividono una rotazione globale, mantenendo parametri interni autonomi.</p></article>
+      <article class="feature-card reveal delay-2"><h3>Export</h3><p>La composizione può essere salvata come PNG o SVG per poster, motion e identità.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="ecosistema">
+  <div class="section-inner">
+    <div class="reveal">
+      <div class="kicker">15 / Potenziale progettuale</div>
+      <h2 class="title small">Sistema visivo generativo</h2>
+      <p class="copy">Radial Hybrid Audio Layer Generator lavora come un sistema visivo aperto: ogni composizione nasce da regole precise, ma può generare molte varianti coerenti. Il progetto non produce immagini isolate: costruisce una famiglia di forme basata su coordinate polari, onde sinusoidali, analisi FFT e pseudo-random.</p>
+    </div>
+    <div class="seed-family reveal delay-2" aria-label="Esempi generati con seed diversi">
+      <article class="seed-card"><div class="seed-label">Seed 013 / stessa regola</div><canvas id="seedCanvas1" data-seed="13"></canvas></article>
+      <article class="seed-card"><div class="seed-label">Seed 089 / stessa regola</div><canvas id="seedCanvas2" data-seed="89"></canvas></article>
+      <article class="seed-card"><div class="seed-label">Seed 144 / stessa regola</div><canvas id="seedCanvas3" data-seed="144"></canvas></article>
+      <article class="seed-card"><div class="seed-label">Seed 233 / stessa regola</div><canvas id="seedCanvas4" data-seed="233"></canvas></article>
+      <article class="seed-card"><div class="seed-label">Seed 377 / stessa regola</div><canvas id="seedCanvas5" data-seed="377"></canvas></article>
+      <article class="seed-card"><div class="seed-label">Seed 610 / stessa regola</div><canvas id="seedCanvas6" data-seed="610"></canvas></article>
+    </div>
+  </div>
+</section>
+
+<section class="section references-section" id="riferimenti">
+  <div class="section-inner">
+    <div class="reveal">
+      <div class="kicker">16 / Riferimenti dagli esercizi</div>
+      <h2 class="title small">Esercizi di riferimento</h2>
+      <p class="copy">I riferimenti del corso sono raccolti qui, così le sezioni matematiche restano pulite e ogni funzione può essere approfondita durante l’esposizione.</p>
+    </div>
+    <div class="reference-list reveal delay-1">
+      <article><span>es03</span><h3>Trigonometria</h3><p>Seno, coseno, angolo e conversione polare-cartesiana.</p></article>
+      <article><span>es04</span><h3>Lissajous</h3><p>Relazione tra fase, frequenza e oscillazioni combinate.</p></article>
+      <article><span>es05 / es06</span><h3>Poligoni</h3><p>Divisione angolare, ripetizione e distribuzione sul cerchio.</p></article>
+      <article><span>es09</span><h3>Cinematica</h3><p>Tempo, velocità, movimento continuo e trasformazione dinamica.</p></article>
+      <article><span>es13—es17</span><h3>Matrici</h3><p>Rotazione, scala e trasformazioni geometriche applicate ai layer.</p></article>
+      <article><span>es18</span><h3>Pseudo-random</h3><p>Generazione di varianti controllate tramite regole e seed.</p></article>
+      <article><span>es23 / es24</span><h3>Noise</h3><p>Variazioni più fluide e organiche rispetto al random puro.</p></article>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-text">
+    <p>Radial Hybrid Audio Layer Generator è un tool generativo che trasforma il suono in una composizione radiale modulare. Usa trigonometria, onde sinusoidali, analisi FFT e pseudorandom per costruire pattern controllabili.</p>
+  </div>
+  <div class="footer-meta">
+    <div class="footer-block"><div class="footer-label">Docente</div><div class="footer-value">Andreas Gysin</div></div>
+    <div class="footer-block"><div class="footer-label">Studenti</div><div class="footer-value">Cristian Tronci — Giorgio Donati</div></div>
+    <div class="footer-block"><div class="footer-label">Corso</div><div class="footer-value">Matematica per il design</div></div>
+    <div class="footer-block"><div class="footer-label">A.A</div><div class="footer-value">2025 — 2026</div></div>
+  </div>
+</footer>
+
+<script>
+const revealObserver=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('in-view')}})},{threshold:.16,rootMargin:'0px 0px -8% 0px'});
+document.querySelectorAll('.reveal').forEach(el=>revealObserver.observe(el));
+
+const header=document.querySelector('.site-header');
+const snapSections=[...document.querySelectorAll('main > section')];
+let snapBusy=false;
+let smoothFrame=null;
+let wheelBurst=0;
+let lastWheelTime=0;
+let lastSnapTime=0;
+
+function clamp(value,min,max){return Math.min(max,Math.max(min,value))}
+function easeOutQuart(t){return 1-Math.pow(1-t,4)}
+function getAnchorOffset(){
+  const headerH=header?header.offsetHeight:0;
+  const safeTop=clamp(window.innerHeight*.025,12,30);
+  return headerH+safeTop;
+}
+function getAnchorY(section){
+  if(!section)return window.scrollY;
+  if(section.classList.contains('hero'))return 0;
+
+  const sectionTop=window.scrollY+section.getBoundingClientRect().top;
+  const style=window.getComputedStyle(section);
+  const paddingTop=parseFloat(style.paddingTop)||0;
+
+  /* Formula stabile: top reale della sezione + padding interno - offset header.
+     In questo modo il contenuto si posiziona nello stesso punto su viewport diversi. */
+  return Math.max(0,sectionTop+paddingTop-getAnchorOffset());
+}
+function smoothScrollToY(targetY,duration=520){
+  if(smoothFrame)cancelAnimationFrame(smoothFrame);
+
+  const startY=window.scrollY;
+  const maxY=document.documentElement.scrollHeight-window.innerHeight;
+  const endY=Math.max(0,Math.min(targetY,maxY));
+  const distance=endY-startY;
+  const startTime=performance.now();
+
+  if(Math.abs(distance)<2){snapBusy=false;return}
+
+  document.body.classList.add('is-anchor-moving');
+
+  function step(now){
+    const t=Math.min(1,(now-startTime)/duration);
+    const eased=easeOutQuart(t);
+    window.scrollTo(0,startY+distance*eased);
+
+    if(t<1){
+      smoothFrame=requestAnimationFrame(step);
+    }else{
+      window.scrollTo(0,endY);
+      window.setTimeout(()=>document.body.classList.remove('is-anchor-moving'),30);
+      smoothFrame=null;
+      snapBusy=false;
+      lastSnapTime=performance.now();
+    }
+  }
+
+  smoothFrame=requestAnimationFrame(step);
+}
+function goToSection(section,duration=520){
+  if(!section)return;
+  snapBusy=true;
+  smoothScrollToY(getAnchorY(section),duration);
+}
+
+function getCurrentSectionIndex(){
+  const probeY=getAnchorOffset()+2;
+  let current=0;
+  for(let i=0;i<snapSections.length;i++){
+    const r=snapSections[i].getBoundingClientRect();
+    if(r.top<=probeY&&r.bottom>=probeY){current=i;break}
+    if(r.top<probeY)current=i;
+  }
+  return current;
+}
+
+document.querySelectorAll('a[href^="#"]').forEach(anchor=>{
+  anchor.addEventListener('click',event=>{
+    const id=anchor.getAttribute('href');
+    if(!id||id.length<2)return;
+    const target=document.querySelector(id);
+    if(!target)return;
+    event.preventDefault();
+    goToSection(target,520);
+  });
+});
+
+window.addEventListener('wheel',event=>{
+  if(snapBusy||window.innerWidth<760)return;
+
+  const now=performance.now();
+  const absDelta=Math.abs(event.deltaY);
+
+  if(now-lastWheelTime>170)wheelBurst=0;
+  lastWheelTime=now;
+  wheelBurst+=absDelta;
+
+  const fastGesture=absDelta>95||wheelBurst>280;
+  const cooldown=now-lastSnapTime<260;
+
+  /* Scroll lento: comportamento naturale.
+     Scroll veloce: aggancio alla sezione successiva o precedente. */
+  if(!fastGesture||cooldown)return;
+
+  const current=getCurrentSectionIndex();
+  const nextIndex=event.deltaY>0
+    ?Math.min(snapSections.length-1,current+1)
+    :Math.max(0,current-1);
+
+  if(nextIndex!==current){
+    event.preventDefault();
+    wheelBurst=0;
+    goToSection(snapSections[nextIndex],520);
+  }
+},{passive:false});
+
+const heroStage=document.getElementById('heroStage');
+function onScroll(){const y=window.scrollY;const scale=Math.max(.82,1-y/window.innerHeight*.12);document.documentElement.style.setProperty('--hero-scale',scale.toFixed(3))}
+window.addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+function fitCanvas(canvas){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.max(1,Math.floor(canvas.offsetWidth*dpr));canvas.height=Math.max(1,Math.floor(canvas.offsetHeight*dpr));const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return ctx}
+const visualCanvases=[...document.querySelectorAll('canvas')].filter(c=>!c.closest('iframe'));
+visualCanvases.forEach(c=>fitCanvas(c));window.addEventListener('resize',()=>visualCanvases.forEach(c=>fitCanvas(c)));
+function seeded(i){const x=Math.sin(i*999.31)*10000;return x-Math.floor(x)}
+function drawHero(ctx,w,h,t){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);ctx.rotate(t*.12);ctx.strokeStyle='#f4f4f0';ctx.lineCap='butt';for(let r=50;r<Math.min(w,h)*.38;r+=13){for(let i=0;i<120;i++){const a=Math.PI*2/120*i;const q=seeded(i*12+r);if(q<.38)continue;const len=6+q*26;const off=Math.sin(a*8+t+r*.02)*8;const rr=r+off;ctx.lineWidth=2+seeded(i+r)*2;ctx.beginPath();ctx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);ctx.lineTo(Math.cos(a)*(rr+len),Math.sin(a)*(rr+len));ctx.stroke()}}ctx.fillStyle='#000';ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.105,0,Math.PI*2);ctx.fill();ctx.restore()}
+function drawCoord(ctx,w,h,t){ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);ctx.strokeStyle='#f4f4f0';ctx.fillStyle='#f4f4f0';ctx.lineWidth=1.5;const max=Math.min(w,h)*.38;for(let r=50;r<max;r+=42){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke()}for(let i=0;i<24;i++){const a=Math.PI*2/24*i;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*max,Math.sin(a)*max);ctx.stroke()}const a=t*.75;const r=max*.72;const x=Math.cos(a)*r,y=Math.sin(a)*r;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(x,y);ctx.stroke();ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();ctx.restore()}
+function drawWaveLine(ctx,w,h,t,type){ctx.clearRect(0,0,w,h);ctx.strokeStyle='#f4f4f0';ctx.lineWidth=2;ctx.beginPath();for(let x=0;x<w;x++){const fn=type==='cos'?Math.cos:Math.sin;const y=h*.55+fn(x*.018+t)*h*.11;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke()}
+function drawRadial(ctx,w,h,t){ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w*.72,h*.68);ctx.strokeStyle='#f4f4f0';ctx.lineWidth=2;ctx.beginPath();for(let a=0;a<=Math.PI*2+.02;a+=.025){const r=Math.min(w,h)*.18+Math.sin(a*13+t)*18;const x=Math.cos(a)*r,y=Math.sin(a)*r;if(a===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.closePath();ctx.stroke();ctx.restore()}
+function drawRotation(ctx,w,h,t){ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w*.72,h*.68);ctx.rotate(t);ctx.strokeStyle='#f4f4f0';ctx.lineWidth=2;for(let i=0;i<44;i++){const a=Math.PI*2/44*i;ctx.beginPath();ctx.moveTo(Math.cos(a)*18,Math.sin(a)*18);ctx.lineTo(Math.cos(a)*95,Math.sin(a)*95);ctx.stroke()}ctx.fillStyle='#000';ctx.beginPath();ctx.arc(0,0,18,0,Math.PI*2);ctx.fill();ctx.restore()}
+function drawLayer(ctx,w,h,t){ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w*.58,h*.62);ctx.rotate(t*.22);ctx.strokeStyle='#f4f4f0';ctx.lineWidth=2;for(let k=0;k<9;k++){ctx.beginPath();for(let i=0;i<=180;i++){const a=Math.PI*2/180*i;const r=28+k*14+Math.sin(a*5+t+k)*5;const x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.closePath();ctx.stroke()}ctx.restore()}
+function drawReactive(ctx,w,h,t){ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w*.56,h*.62);ctx.rotate(t*.1);ctx.strokeStyle='#f4f4f0';ctx.lineWidth=2;for(let i=0;i<150;i++){const a=Math.PI*2/150*i;const inner=35;const outer=82+Math.sin(a*8+t*2)*34;ctx.beginPath();ctx.moveTo(Math.cos(a)*inner,Math.sin(a)*inner);ctx.lineTo(Math.cos(a)*outer,Math.sin(a)*outer);ctx.stroke()}ctx.restore()}
+function drawRandom(ctx,w,h,t){ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w*.55,h*.62);ctx.rotate(t*.14);ctx.fillStyle='#f4f4f0';for(let i=0;i<380;i++){const a=seeded(i)*Math.PI*2;const r=20+seeded(i+100)*120;const s=1+seeded(i+200)*4;ctx.fillRect(Math.cos(a)*r,Math.sin(a)*r,s,s)}ctx.restore()}
+function seededWithSeed(i,seed){const x=Math.sin((i+seed*37.17)*417.91)*10000;return x-Math.floor(x)}
+function drawSeedVariant(ctx,w,h,t,seed){ctx.clearRect(0,0,w,h);ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);ctx.rotate(t*.045+seed*.002);ctx.strokeStyle='#f4f4f0';ctx.fillStyle='#f4f4f0';ctx.lineCap='butt';const maxR=Math.min(w,h)*.39;const minR=Math.min(w,h)*.13;for(let ring=0;ring<9;ring++){const r=minR+(maxR-minR)/8*ring;const count=76;for(let i=0;i<count;i++){const q=seededWithSeed(i+ring*100,seed);if(q<.42)continue;const a=Math.PI*2/count*i;const jitter=(seededWithSeed(i+900+ring,seed)-.5)*.05;const len=6+seededWithSeed(i+300+ring,seed)*24;ctx.lineWidth=1.4+seededWithSeed(i+600+ring,seed)*2.2;ctx.beginPath();const rr=r+Math.sin(a*(4+ring%4)+seed*.03)*4;ctx.moveTo(Math.cos(a+jitter)*rr,Math.sin(a+jitter)*rr);ctx.lineTo(Math.cos(a+jitter)*(rr+len),Math.sin(a+jitter)*(rr+len));ctx.stroke()}}ctx.fillStyle='#000';ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.11,0,Math.PI*2);ctx.fill();ctx.restore()}
+
+function drawGraphicMode(ctx,w,h,t,mode){
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.translate(w/2,h/2);ctx.rotate(t*.08);
+  ctx.strokeStyle='#f4f4f0';ctx.fillStyle='#f4f4f0';ctx.lineCap='butt';
+  const rings=9,count=78,minR=Math.min(w,h)*.095,maxR=Math.min(w,h)*.30;
+  for(let r=0;r<rings;r++){
+    const rad=minR+(maxR-minR)/(rings-1)*r;
+    for(let i=0;i<count;i++){
+      const q=seededWithSeed(i+r*91,mode.length*31);
+      if(q<.43)continue;
+      const a=Math.PI*2/count*i;
+      const step=Math.PI*2/count;
+      const chosen=mode==='mix'?(['arcs','rays','dots','spiral'][Math.floor(q*4)]):mode;
+      ctx.lineWidth=1.4+seededWithSeed(i+r*33,11)*2.4;
+      if(chosen==='arcs'){
+        ctx.beginPath();ctx.arc(0,0,rad,a,a+step*(.25+q*.72));ctx.stroke();
+      }
+      if(chosen==='rays'){
+        const len=7+q*20;ctx.beginPath();ctx.moveTo(Math.cos(a)*(rad-len*.28),Math.sin(a)*(rad-len*.28));ctx.lineTo(Math.cos(a)*(rad+len),Math.sin(a)*(rad+len));ctx.stroke();
+      }
+      if(chosen==='dots'){
+        ctx.beginPath();ctx.arc(Math.cos(a)*rad,Math.sin(a)*rad,1.5+q*3.4,0,Math.PI*2);ctx.fill();
+      }
+      if(chosen==='spiral'){
+        const aa=a+r*.18+i*.003+t*.12;const rr=rad+(i/count)*18;ctx.beginPath();ctx.arc(Math.cos(aa)*rr,Math.sin(aa)*rr,1.5+q*2.8,0,Math.PI*2);ctx.fill();
+      }
+    }
+  }
+  ctx.fillStyle='#000';ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.09,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+
+
+function drawAngular(ctx,w,h,t){
+  ctx.clearRect(0,0,w,h);
+  ctx.save();ctx.translate(w/2,h/2);ctx.rotate(t*.08);
+  ctx.strokeStyle='#f4f4f0';ctx.fillStyle='#f4f4f0';ctx.lineWidth=1.8;
+  const count=36;const max=Math.min(w,h)*.36;const inner=Math.min(w,h)*.08;
+  for(let i=0;i<count;i++){
+    const a=Math.PI*2/count*i;
+    ctx.beginPath();ctx.moveTo(Math.cos(a)*inner,Math.sin(a)*inner);ctx.lineTo(Math.cos(a)*max,Math.sin(a)*max);ctx.stroke();
+    if(i%3===0){ctx.beginPath();ctx.arc(Math.cos(a)*max,Math.sin(a)*max,3,0,Math.PI*2);ctx.fill();}
+  }
+  ctx.beginPath();ctx.arc(0,0,max,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#000';ctx.beginPath();ctx.arc(0,0,inner,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+function drawMapping(ctx,w,h,t){
+  ctx.clearRect(0,0,w,h);
+  const bars=72;ctx.fillStyle='#f4f4f0';
+  for(let i=0;i<bars;i++){
+    const band=i/bars;
+    const env=Math.exp(-Math.pow((band-.18)*4,2))*.8+Math.exp(-Math.pow((band-.52)*5,2))*.55+Math.exp(-Math.pow((band-.83)*8,2))*.35;
+    const amp=(Math.sin(i*.42+t*2)*.5+.5)*env;
+    const bw=w/bars;
+    ctx.fillRect(i*bw,h-24-amp*h*.62,Math.max(1,bw-2),amp*h*.62);
+  }
+  ctx.font='500 13px Courier New';ctx.fillStyle='#9a9a94';
+  ctx.fillText('20 hz',20,h-10);ctx.fillText('250 hz',w*.22,h-10);ctx.fillText('3500 hz',w*.56,h-10);ctx.fillText('12000 hz',w*.82,h-10);
+}
+
+function drawLerp(ctx,w,h,t){
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle='#f4f4f0';ctx.lineWidth=2;
+  let yRaw=h*.55, ySmooth=h*.55;
+  ctx.beginPath();
+  for(let x=0;x<w;x++){
+    const target=h*.5+Math.sin(x*.035+t*3)*h*.24+(Math.sin(x*.14+t*7)>0?h*.12:-h*.12);
+    if(x===0){ctx.moveTo(x,target)}else{ctx.lineTo(x,target)}
+  }
+  ctx.strokeStyle='rgba(244,244,240,.28)';ctx.stroke();
+  ctx.beginPath();
+  for(let x=0;x<w;x++){
+    const target=h*.5+Math.sin(x*.035+t*3)*h*.24+(Math.sin(x*.14+t*7)>0?h*.12:-h*.12);
+    ySmooth=ySmooth+(target-ySmooth)*.045;
+    if(x===0)ctx.moveTo(x,ySmooth);else ctx.lineTo(x,ySmooth);
+  }
+  ctx.strokeStyle='#f4f4f0';ctx.lineWidth=3;ctx.stroke();
+}
+
+function drawPerformance(ctx,w,h,t){
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle='#f4f4f0';ctx.fillStyle='#f4f4f0';ctx.lineWidth=2;
+  const cx=w/2, cy=h/2, r=Math.min(w,h)*.22;
+  for(let i=0;i<60;i++){
+    const a=Math.PI*2/60*i;
+    const len=(i%5===0?34:18)+(Math.sin(t*2+i*.3)*.5+.5)*18;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+    ctx.lineTo(cx+Math.cos(a)*(r+len),cy+Math.sin(a)*(r+len));
+    ctx.stroke();
+  }
+  ctx.font='500 15px Courier New';ctx.fillStyle='#9a9a94';
+  ctx.fillText('fps cap',24,32);ctx.fillText('render quality / dpr',24,58);ctx.fillText('fft size',24,84);
+  ctx.fillStyle='#f4f4f0';
+  ctx.fillRect(170,22,120+Math.sin(t)*40,6);
+  ctx.fillRect(170,48,190+Math.sin(t*.7)*28,6);
+  ctx.fillRect(170,74,80+Math.sin(t*1.4)*70,6);
+}
+
+function loop(){const t=performance.now()*.001;visualCanvases.forEach(c=>{const ctx=c.getContext('2d');const w=c.offsetWidth,h=c.offsetHeight;if(c.id==='heroCanvas')drawHero(ctx,w,h,t);if(c.id==='coordCanvas')drawCoord(ctx,w,h,t);if(c.id==='sinCanvas')drawWaveLine(ctx,w,h,t,'sin');if(c.id==='cosCanvas')drawWaveLine(ctx,w,h,t,'cos');if(c.id==='waveCanvas')drawRadial(ctx,w,h,t);if(c.id==='rotationCanvas')drawRotation(ctx,w,h,t);if(c.id==='layerCanvas')drawLayer(ctx,w,h,t);if(c.id==='reactiveCanvas')drawReactive(ctx,w,h,t);if(c.id==='randomCanvas')drawRandom(ctx,w,h,t);if(c.id==='angularCanvas')drawAngular(ctx,w,h,t);if(c.id==='mappingCanvas')drawMapping(ctx,w,h,t);if(c.id==='lerpCanvas')drawLerp(ctx,w,h,t);if(c.id==='performanceCanvas')drawPerformance(ctx,w,h,t);if(c.id==='layerSeedCanvas')drawRandom(ctx,w,h,t);if(c.dataset.seed)drawSeedVariant(ctx,w,h,t,Number(c.dataset.seed));if(c.dataset.graphic)drawGraphicMode(ctx,w,h,t,c.dataset.graphic)});requestAnimationFrame(loop)}loop();
+</script>
+
+
+
+
+
+
+
+<style id="uniform-spacing-no-overlap-v22">
+:root{
+  --site-pad:24px;
+  --footer-h:76px;
+}
+
+/* Padding unico per tutto il sito */
+html,
+body{
+  width:100%;
+  max-width:100%;
+  overflow-x:hidden !important;
+}
+
+body{
+  padding-left:0 !important;
+  padding-right:0 !important;
+  padding-bottom:var(--footer-h) !important;
+}
+
+.site-header{
+  padding-left:var(--site-pad) !important;
+  padding-right:var(--site-pad) !important;
+}
+
+.section,
+main > section,
+.hero{
+  padding-left:var(--site-pad) !important;
+  padding-right:var(--site-pad) !important;
+  overflow:hidden !important;
+}
+
+.section-inner{
+  width:100% !important;
+  max-width:none !important;
+  margin-left:0 !important;
+  margin-right:0 !important;
+}
+
+/* Il reveal non scala più i blocchi: evita tagli e sovrapposizioni */
+.reveal.in-view{
+  transform:translateY(0) scale(1) !important;
+}
+
+/* Titoli: stessa gerarchia, ma nessuna uscita dalla colonna */
+.title,
+.title.small{
+  max-width:100% !important;
+  white-space:normal !important;
+  overflow:visible !important;
+  overflow-wrap:anywhere !important;
+  word-break:normal !important;
+  hyphens:none !important;
+  text-wrap:balance;
+}
+
+.kicker{
+  max-width:100% !important;
+  white-space:normal !important;
+  overflow-wrap:anywhere !important;
+}
+
+/* Layout sezioni matematiche: titolo / formula / visual, senza cambiare pesi o scale tipografiche */
+.split{
+  width:100% !important;
+  min-width:0 !important;
+  grid-template-columns:minmax(300px,.42fr) minmax(0,1.58fr) !important;
+  gap:clamp(18px,2vw,34px) !important;
+}
+
+.split > *{
+  min-width:0 !important;
+}
+
+.math-detail{
+  width:100% !important;
+  min-width:0 !important;
+  grid-template-columns:minmax(0,1.28fr) minmax(300px,.72fr) !important;
+}
+
+.math-copy,
+.math-visual{
+  min-width:0 !important;
+  overflow:hidden !important;
+}
+
+.math-formula{
+  max-width:100% !important;
+  overflow-wrap:anywhere !important;
+  word-break:normal !important;
+}
+
+/* Hero: asse sinistro uguale all'header e canvas non tagliato */
+.hero{
+  justify-content:flex-start !important;
+  align-items:flex-start !important;
+  place-items:start start !important;
+  padding-top:calc(var(--nav-h) + clamp(18px,3.6svh,48px)) !important;
+}
+
+.hero-stage{
+  width:min(74vmin,820px) !important;
+  max-width:calc(100vw - (var(--site-pad) * 2)) !important;
+  aspect-ratio:1/1 !important;
+  margin-left:0 !important;
+  justify-self:start !important;
+  transform:translateY(clamp(-42px,-3svh,-18px)) !important;
+  transform-origin:left top !important;
+  overflow:visible !important;
+}
+
+.hero-stage.reveal.in-view{
+  transform:translateY(clamp(-42px,-3svh,-18px)) scale(1) !important;
+}
+
+.hero-stage canvas{
+  width:100% !important;
+  height:100% !important;
+}
+
+/* Griglie e canvas: nessun taglio laterale */
+.cards,
+.wide-grid,
+.feature-grid,
+.graphic-layer-grid,
+.seed-family,
+.reference-list,
+.param-grid,
+.audio-demo-grid{
+  width:100% !important;
+  min-width:0 !important;
+  margin-left:0 !important;
+  margin-right:0 !important;
+}
+
+.card,
+.panel,
+.feature-card,
+.graphic-layer-card,
+.seed-card,
+.param-card,
+.reference-list article,
+.demo-text,
+.iframe-wrap{
+  min-width:0 !important;
+  overflow:hidden !important;
+}
+
+/* Sezione graphic layer: canvas tutti uguali e contenuti dentro la card */
+.graphic-layer-grid{
+  grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+}
+
+.graphic-layer-card{
+  min-height:360px !important;
+}
+
+.graphic-layer-card canvas{
+  width:100% !important;
+  height:auto !important;
+  max-height:300px !important;
+  aspect-ratio:1/1 !important;
+  object-fit:contain !important;
+}
+
+/* Sezione seed: evita tagli sul footer e sui canvas */
+.seed-card canvas{
+  width:100% !important;
+  height:210px !important;
+  object-fit:contain !important;
+}
+
+/* Footer più compatto, sempre allineato allo stesso asse */
+.footer{
+  height:var(--footer-h) !important;
+  min-height:var(--footer-h) !important;
+  padding-left:var(--site-pad) !important;
+  padding-right:var(--site-pad) !important;
+  grid-template-columns:minmax(360px,1.5fr) minmax(460px,.9fr) !important;
+}
+
+.footer-text{
+  padding:6px 16px !important;
+}
+
+.footer-text p{
+  line-height:1.02 !important;
+}
+
+.footer-block{
+  padding:3px 10px !important;
+  gap:6px !important;
+  min-height:0 !important;
+}
+
+.footer-label{
+  line-height:1 !important;
+}
+
+.footer-value{
+  line-height:1 !important;
+}
+
+/* Tablet */
+@media(max-width:1180px){
+  :root{
+    --site-pad:18px;
+  }
+
+  .split{
+    grid-template-columns:1fr !important;
+  }
+
+  .math-detail,
+  .audio-demo-grid{
+    grid-template-columns:1fr !important;
+  }
+
+  .graphic-layer-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+
+  .feature-grid,
+  .param-grid,
+  .wide-grid,
+  .seed-family{
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+
+  .hero-stage{
+    width:min(88vw,760px) !important;
+  }
+
+  .footer{
+    height:auto !important;
+    min-height:auto !important;
+    grid-template-columns:1fr !important;
+    padding-top:6px !important;
+    padding-bottom:6px !important;
+  }
+
+  body{
+    padding-bottom:150px !important;
+  }
+}
+
+/* Mobile */
+@media(max-width:720px){
+  :root{
+    --site-pad:12px;
+  }
+
+  body{
+    padding-bottom:190px !important;
+  }
+
+  .section{
+    padding-top:calc(var(--nav-h) + 40px) !important;
+  }
+
+  .hero-stage{
+    width:calc(100vw - (var(--site-pad) * 2)) !important;
+    transform:none !important;
+  }
+
+  .hero-stage.reveal.in-view{
+    transform:none !important;
+  }
+
+  .cards,
+  .graphic-layer-grid,
+  .feature-grid,
+  .param-grid,
+  .wide-grid,
+  .seed-family,
+  .reference-list{
+    grid-template-columns:1fr !important;
+  }
+
+  .footer-meta{
+    grid-template-columns:1fr !important;
+  }
+
+  .footer-text{
+    padding:4px 0 !important;
+  }
+
+  .footer-block{
+    padding:2px 0 !important;
+  }
+}
+</style>
+
+</body>
+</html>
+
+<style>
+section,
+.section,
+.content-section{
+  padding-left:24px !important;
+  padding-right:24px !important;
+  box-sizing:border-box;
+}
+
+.site-footer{
+  min-height:auto !important;
+}
+
+.footer-meta strong{
+  line-height:1;
+}
+
+.footer-left p{
+  line-height:1.02;
+}
+
+@media (max-width:768px){
+  body{
+    padding-left:14px !important;
+    padding-right:14px !important;
+  }
+
+  section,
+  .section,
+  .content-section{
+    padding-left:14px !important;
+    padding-right:14px !important;
+  }
+}
+</style>
